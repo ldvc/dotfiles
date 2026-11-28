@@ -8,13 +8,26 @@ rules=$dir/../rules.md
 
 command -v jq >/dev/null 2>&1 || exit 0
 input=$(cat)
+# Mistral Vibe sends its own event and tool names and reads a JSON reply on stdout, with exit 0.
+vibe=0
+if [ "${1-}" = --vibe ]; then
+  vibe=1
+  input=$(printf '%s' "$input" | jq -c '{
+    hook_event_name: ({session_start: "SessionStart", post_tool: "PostToolUse"}[.hook_event_name // ""] // ""),
+    cwd,
+    tool_name: (if .tool_status == "failure" then "" else ({"file_system.write_file": "Write", "file_system.edit": "Edit"}[.tool_name // ""] // "") end),
+    tool_input
+  }' 2>/dev/null) || exit 0
+fi
+reply() {
+  if [ "$vibe" = 1 ]; then jq -Rsc '{hook_specific_output: {additional_context: rtrimstr("\n")}}'; else cat; fi
+}
 vars=$(printf '%s' "$input" | jq -r '@sh "event=\(.hook_event_name // "" | tostring) cwd=\(.cwd // "" | tostring) tool=\(.tool_name // "" | tostring) path=\(.tool_input.file_path // "" | tostring)"' 2>/dev/null) || exit 0
 eval "$vars"
 
 if [ "$event" = SessionStart ]; then
   [ -r "$rules" ] || exit 0
-  echo 'Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.'
-  cat "$rules"
+  { echo 'Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.'; cat "$rules"; } | reply
   exit 0
 fi
 [ "$event" = PostToolUse ] || exit 0
@@ -73,5 +86,6 @@ printf '%s\n' "$out" | HOOK_TARGET=$target awk '
     for (i = 1; i <= NR && i <= 12; i++) print h[i]
     if (NR > 12) print "  and " NR - 12 " more."
     print "Fix these hits in the file you just wrote, then continue."
-  }' >&2
+  }' | if [ "$vibe" = 1 ]; then reply; else cat >&2; fi
+[ "$vibe" = 1 ] && exit 0
 exit 2

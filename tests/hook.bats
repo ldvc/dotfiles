@@ -269,3 +269,92 @@ Fix these hits in the file you just wrote, then continue." ]
   run --separate-stderr write "$FIX/hits.md"
   [ "$status" -eq 2 ]
 }
+
+vibe_tool() {
+  jq -n --arg t "$1" --arg p "$2" --arg new "${3-}" --arg st "${4:-success}" \
+    '{hook_event_name: "post_tool", cwd: "/", tool_name: $t, tool_status: $st,
+      tool_input: {file_path: $p, content: "", old_string: "x", new_string: $new}}' | sh "$HOOK" --vibe
+}
+
+@test "--vibe session_start replies with the rules as additional_context" {
+  run --separate-stderr sh "$HOOK" --vibe <<<'{"hook_event_name":"session_start","source":"startup","cwd":"/"}'
+  [ "$status" -eq 0 ]
+  [ -z "$stderr" ]
+  [ "$(jq -r .hook_specific_output.additional_context <<<"$output")" = "Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.
+$(cat "$SKILL/rules.md")" ]
+}
+
+@test "--vibe write_file with hits replies with the report and exits 0" {
+  run --separate-stderr vibe_tool file_system.write_file "$FIX/hits.md"
+  [ "$status" -eq 0 ]
+  [ -z "$stderr" ]
+  [ "$(jq -r .hook_specific_output.additional_context <<<"$output")" = "simple-english: hits.md has 2 hits.
+  line 1, modal: might
+  line 2, banned-word: robust
+Fix these hits in the file you just wrote, then continue." ]
+}
+
+@test "--vibe edit lints only new_string" {
+  run --separate-stderr vibe_tool file_system.edit "$FIX/edit.md" "The robust part."
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .hook_specific_output.additional_context <<<"$output")" = "simple-english: edit.md has 1 hits.
+  line 3, banned-word: robust
+Fix these hits in the file you just wrote, then continue." ]
+}
+
+@test "--vibe clean file is silent" {
+  run --separate-stderr vibe_tool file_system.write_file "$FIX/clean.md"
+  silent
+}
+
+@test "--vibe failed tool call is silent" {
+  run --separate-stderr vibe_tool file_system.write_file "$FIX/hits.md" "" failure
+  silent
+}
+
+@test "--vibe skips a .claude path like the Claude mode" {
+  mkdir -p "$BATS_TEST_TMPDIR/repo/.claude"
+  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/repo/.claude/"
+  run --separate-stderr vibe_tool file_system.write_file "$BATS_TEST_TMPDIR/repo/.claude/hits.md"
+  silent
+}
+
+@test "--vibe bad JSON or another tool is silent" {
+  run --separate-stderr sh "$HOOK" --vibe <<<'not json'
+  silent
+  run --separate-stderr vibe_tool file_system.bash "$FIX/hits.md"
+  silent
+}
+
+@test "--vibe ignores a non-builtin tool whose leaf is edit" {
+  run --separate-stderr vibe_tool x.edit "$FIX/edit.md" "The robust part."
+  silent
+}
+
+@test "--vibe an array or object in any field runs no command" {
+  no_injection --vibe '{"hook_event_name":"post_tool","cwd":"/","tool_name":"file_system.write_file","tool_status":"success","tool_input":{"file_path":"a.md"}}' \
+    .hook_event_name .cwd .tool_name .tool_status .tool_input.file_path
+}
+
+@test "pi extension passes a 2 MiB edit event to hook.sh and removes its temp dir" {
+  command -v node >/dev/null || skip "node is not installed"
+  mkdir -p "$HOME/.agents/skills" "$BATS_TEST_TMPDIR/t"
+  ln -s "$SKILL" "$HOME/.agents/skills/simple-english"
+  TMPDIR="$BATS_TEST_TMPDIR/t" run --separate-stderr node --input-type=module -e '
+    import { execFile } from "node:child_process";
+    const [ext, file] = process.argv.slice(1);
+    const on = {};
+    const pi = {
+      on: (name, fn) => (on[name] = fn),
+      exec: (cmd, args, { cwd }) => new Promise((ok) =>
+        execFile(cmd, args, { cwd }, (err, stdout, stderr) => ok({ code: err ? (err.code ?? 1) : 0, stdout, stderr }))),
+    };
+    (await import(ext)).default(pi);
+    const newText = "The robust part." + "\n".repeat(2 << 20);
+    const r = await on.tool_result({ toolName: "edit", isError: false, content: [], input: { path: file, edits: [{ newText }] } }, { cwd: "/" });
+    console.log(r?.content.map((c) => c.text).join("\n"));
+  ' "$REPO_ROOT/dot_pi/agent/extensions/simple-english.ts" "$FIX/edit.md"
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 2p <<<"$output")" = "  line 3, banned-word: robust" ]
+  [ -z "$(ls -A "$BATS_TEST_TMPDIR/t")" ]
+}
