@@ -1,0 +1,22 @@
+{
+  "name": "simple-english",
+  "description": "Inject the simple-english rules at session start and lint the Markdown that the agent writes.",
+  "license": "MIT",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/hook.sh\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/hook.sh\"", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
