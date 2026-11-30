@@ -71,7 +71,7 @@ These rules cover prose, not code.
 - ADR: title states the decision. Body under 20 lines, matching the repo's existing ADRs. No template headings kept empty for form's sake.
 - Docs answer *why* and *how to run it*. No feature tours, no restating the code.
 - If the explanation is longer than what it explains, cut the explanation.
-- Simple English is always on in a condensed form. Before any proofread or compliance pass, load the `simple-english` skill and read its `references/rule-catalog.md`. Cite rule numbers from that file, never from memory.
+- Simple English is always on in a condensed form. A session-start hook injects the `rules.md` file of the skill. After the agent writes or edits a Markdown file, a hook runs the `scripts/lint.sh` script of the skill on it. Before any proofread or compliance pass, load the `simple-english` skill and read its `references/rule-catalog.md`. Cite rule numbers from that file, never from memory.
 
 ---
 
