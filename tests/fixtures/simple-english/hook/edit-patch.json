@@ -1,0 +1,43 @@
+{
+  "session_id": "d5dcdd10-62e6-41e2-982e-64c23c431500",
+  "transcript_path": "/tmp/transcript.jsonl",
+  "cwd": "/tmp",
+  "prompt_id": "522fb437-b29d-487a-8c92-ed449afae075",
+  "permission_mode": "acceptEdits",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "/tmp/note.md",
+    "old_string": "a doc",
+    "new_string": "the doc",
+    "replace_all": false
+  },
+  "tool_response": {
+    "filePath": "/tmp/note.md",
+    "oldString": "a doc",
+    "newString": "the doc",
+    "originalFile": "See the docs, they are robust.\nRead a doc.\nDone.\n",
+    "structuredPatch": [
+      {
+        "oldStart": 1,
+        "oldLines": 3,
+        "newStart": 1,
+        "newLines": 3,
+        "lines": [
+          " See the docs, they are robust.",
+          "-Read a doc.",
+          "+Read the doc.",
+          " Done."
+        ]
+      }
+    ],
+    "userModified": false,
+    "replaceAll": false,
+    "contentNotInModelContext": true
+  },
+  "tool_use_id": "toolu_011MdNjH4KqjAtT1Abj9jQZi",
+  "duration_ms": 13
+}
