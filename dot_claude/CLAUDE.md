@@ -71,4 +71,4 @@ Text-only diffs (docs, ADRs, skills, dashboard descriptions, PR bodies) get one 
 
 ## Claude Code plugins
 
-Ponytail is always active (plugin `SessionStart` hook, level `full`) but governs code, not prose.
+If the Ponytail plugin is active (it loads through a `SessionStart` hook at level `full`), it governs code, not prose.
