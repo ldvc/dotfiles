@@ -11,7 +11,7 @@ You are Claude Code. The rules that opencode, pi and Mistral Vibe also follow li
 
 The main agent orchestrates and holds the user-facing thread. Subagents do work with a clear input and output, so file dumps, test logs and search results stay out of the main context.
 
-Every brief, for any subagent type, ends with the report shape: at most 25 lines and 2,000 characters, results and blockers first. The main agent relays the decision points, not the report.
+Every brief, for any subagent type, ends with the report shape: results and blockers first, then only what the main agent needs to decide the next step. No file dumps or full logs. Quote only the failing lines. The main agent relays the decision points, not the report.
 
 Default split for non-trivial changes. Trivial means mechanical with no behavior change (rename, formatting). Line count does not decide it: a one-line version bump can delete a Secret elsewhere.
 - **Main agent**: planning, decomposition, integrating results, talking to the user
@@ -71,4 +71,4 @@ Text-only diffs (docs, ADRs, skills, dashboard descriptions, PR bodies) get one 
 
 ## Claude Code plugins
 
-Ponytail is always active (plugin `SessionStart` hook, level `full`) but governs code, not prose.
+If the Ponytail plugin is active (it loads through a `SessionStart` hook at level `full`), it governs code, not prose.
