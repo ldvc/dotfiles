@@ -12,7 +12,8 @@ description: |
   says "STE", "Simplified Technical English", "ASD-STE100", "plain English",
   "layman's terms", "explain it simply", "no jargon", "de-slop", "make this
   readable", "write for non-native readers", or asks for docs that translate
-  well. The same rules govern the reply: answer first, prose by default.
+  well. The same rules govern the reply (answer first, prose by default),
+  unless the instruction files set another chat register.
 license: MIT
 compatibility: claude-code cursor codex gemini-cli opencode
 metadata:
@@ -59,7 +60,7 @@ After (procedural, headed, numbered):
 
 ## The Reply
 
-Every chat reply, in every mode, follows these rules:
+Unless the instruction files (AGENTS.md, CLAUDE.md) set another chat register (for example caveman), every chat reply follows these rules.
 
 1. Answer in prose by default. Use a label line, a list, or a table only when the content has that shape. The shapes are separate blocks, three or more parallel items, steps in order, and a comparison across attributes. No bold. A code block is legal when the reader must copy it.
 2. The first sentence gives the answer or the result. Do not restate the question.
@@ -73,12 +74,12 @@ After: The pods restarted and the queue lost its leader for a short time. It rec
 
 ## Self-Check Before You Deliver
 
-1. Reply: search for `—` and `**`. Remove each one. For each `#` and each line that starts with `-`, make sure that the content has that shape.
+1. Reply, only when The Reply rules apply: search for `—` and `**`. Remove each one. For each `#` and each line that starts with `-`, make sure that the content has that shape.
 2. Document: count the words in your three longest sentences. Over 20 or 25, split. Search for `'`, `has been`, `should`, `may`, `;`, `—`, `, making`, `**`, `check`, `verify`, `config`, and any heading that covers fewer than three sentences. Fix each hit. Read each step: does it name a host, a flag, or a prior step the reader must already have? If not, add it or point to it.
 
 ## Modes
 
-Plain is the default and is all of the above. Strict applies when the user names STE, ASD-STE100, or compliance: read `references/strict-vocabulary.md` before you draft the document, and say once that no tool guarantees compliance. The reply stays Plain in every mode.
+Plain is the default and is all of the above. Strict applies when the user names STE, ASD-STE100, or compliance: read `references/strict-vocabulary.md` before you draft the document, and say once that no tool guarantees compliance. The reply stays Plain in every mode, unless the instruction files set another chat register.
 
 When asked to CHECK text instead of writing it, run `scripts/lint.sh FILE` for the mechanical hits (add `--type procedural` for steps), then open `references/rule-catalog.md`. Then report each violation as: rule number quoted from that file, the offending text, a compliant rewrite. Never cite a rule number from memory. When the user asked for compliance, end with one sentence: no tool can guarantee ASD-STE100 compliance, and the standard is a free download at asd-ste100.org.
 
