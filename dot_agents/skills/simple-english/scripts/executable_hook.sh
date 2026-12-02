@@ -9,22 +9,6 @@ rules=$dir/../rules.md
 
 command -v jq >/dev/null 2>&1 || exit 0
 input=$(cat)
-kind=claude
-if printf '%s' "$input" | jq -e 'has("event")' >/dev/null 2>&1; then
-  kind=neutral
-fi
-# Claude Code sends the patch; other agents send only new_string, which matches every line that contains it.
-input=$(printf '%s' "$input" | jq -c 'if has("event") then . else
-  (.hook_event_name | tostring) as $e | (.tool_name | tostring) as $t |
-  if $e == "SessionStart" then {event: "session_start"}
-  elif $e == "PostToolUse" and ($t == "Write" or $t == "Edit") then
-    {event: "file_written", cwd, file: .tool_input.file_path} +
-    if $t == "Write" then {}
-    elif (.tool_response.structuredPatch | type) == "array" then {lines: ([.tool_response.structuredPatch[] |
-      reduce .lines[] as $l ({n: .newStart, r: []}; if $l | startswith("+") then .r += ["\(.n)-\(.n)"] | .n += 1
-        elif $l | test("^[-\\\\]") then . else .n += 1 end) | .r[]] | join(","))}
-    else {new_text: (.tool_input.new_string // "" | tostring)} end
-  else {event: ""} end end' 2>/dev/null) || exit 0
 vars=$(printf '%s' "$input" | jq -r '@sh "event=\(.event // "" | tostring) cwd=\(.cwd // "" | tostring) path=\(.file // "" | tostring) lines=\(.lines // "" | tostring) mode=\(
   if has("lines") then (if (.lines | type) == "string" and .lines != "" then "lines" else "none" end)
   elif has("new_text") then (if (.new_text | type) == "string" and .new_text != "" then "text" else "none" end)
@@ -32,14 +16,11 @@ vars=$(printf '%s' "$input" | jq -r '@sh "event=\(.event // "" | tostring) cwd=\
 eval "$vars"
 
 quiet() {
-  [ "$kind" = neutral ] && echo '{}'
+  echo '{}'
   exit 0
 }
 reply() {
-  case $kind in
-    neutral) jq -Rsc --arg k "$1" '{($k): rtrimstr("\n")}' ;;
-    *) if [ "$1" = report ]; then cat >&2; else cat; fi ;;
-  esac
+  jq -Rsc --arg k "$1" '{($k): rtrimstr("\n")}'
 }
 
 if [ "$event" = session_start ]; then
@@ -96,5 +77,4 @@ printf '%s\n' "$out" | HOOK_TARGET=$target awk '
     if (NR > 12) print "  and " NR - 12 " more."
     print "Fix these hits in the file you just wrote, then continue."
   }' | reply report
-[ "$kind" = claude ] && exit 2
 exit 0

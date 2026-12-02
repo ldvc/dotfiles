@@ -1,4 +1,4 @@
-# Shared setup for the simple-english hook tests: a deployed copy of the skill, Claude-shaped events and the no-command check.
+# Shared setup for the simple-english hook tests: a deployed copy of the skill and the no-command check.
 
 simple_english_setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -18,20 +18,6 @@ simple_english_setup() {
 
 hook() {
   sh "$HOOK"
-}
-
-write() {
-  jq -n --arg p "$1" --arg cwd "${2:-/}" \
-    '{hook_event_name: "PostToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: $p, content: ""}}' | hook
-}
-
-edit() {
-  jq -n --arg p "$1" --arg new "$2" \
-    '{hook_event_name: "PostToolUse", cwd: "/", tool_name: "Edit", tool_input: {file_path: $p, old_string: "x", new_string: $new, replace_all: false}}' | hook
-}
-
-patched() {
-  jq --arg p "$FIX/edit-patch.md" ".tool_input.file_path = \$p | ${1:-.}" "$FIX/edit-patch.json" | hook
 }
 
 silent() {

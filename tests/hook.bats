@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests for dot_agents/skills/simple-english/scripts/executable_hook.sh: SessionStart rules and PostToolUse lint of written Markdown.
+# Tests for dot_agents/skills/simple-english/scripts/executable_hook.sh: the core, driven by the neutral event only.
 
 bats_require_minimum_version 1.5.0
 
@@ -8,221 +8,6 @@ load helpers/simple_english
 setup() {
   simple_english_setup
   HOOK="$SKILL/scripts/hook.sh"
-}
-
-@test "SessionStart prints the pointer line then rules.md" {
-  run --separate-stderr hook <<<'{"hook_event_name":"SessionStart","source":"startup"}'
-  [ "$status" -eq 0 ]
-  [ -z "$stderr" ]
-  [ "$output" = "Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.
-$(cat "$SKILL/rules.md")" ]
-}
-
-@test "Write of a .md with hits exits 2 with the hit list on stderr" {
-  run --separate-stderr write "$FIX/hits.md"
-  [ "$status" -eq 2 ]
-  [ -z "$output" ]
-  [ "$stderr" = "simple-english: hits.md has 2 hits.
-  line 1, modal: might
-  line 2, banned-word: robust
-Fix these hits in the file you just wrote, then continue." ]
-}
-
-@test "Write of a clean .md is silent" {
-  run --separate-stderr write "$FIX/clean.md"
-  silent
-}
-
-@test "Edit lints only the new_string lines" {
-  run --separate-stderr edit "$FIX/edit.md" "The robust part."
-  [ "$status" -eq 2 ]
-  [ "$stderr" = "simple-english: edit.md has 1 hits.
-  line 3, banned-word: robust
-Fix these hits in the file you just wrote, then continue." ]
-}
-
-@test "Edit with an empty new_string is silent" {
-  run --separate-stderr edit "$FIX/edit.md" ""
-  silent
-}
-
-@test "Edit with a structuredPatch lints only the added lines" {
-  run --separate-stderr patched
-  silent
-  run --separate-stderr patched '.tool_response.structuredPatch[0].lines[0] |= "+" + .[1:]'
-  [ "$status" -eq 2 ]
-  [ "$stderr" = "simple-english: edit-patch.md has 1 hits.
-  line 1, banned-word: robust
-Fix these hits in the file you just wrote, then continue." ]
-}
-
-@test "Edit with a structuredPatch that adds no line is silent" {
-  run --separate-stderr patched '.tool_response.structuredPatch[0].lines |= map(select(startswith("+") | not))'
-  silent
-}
-
-@test "Edit without a structuredPatch falls back to new_string" {
-  run --separate-stderr patched 'del(.tool_response.structuredPatch)'
-  [ "$status" -eq 2 ]
-  [ "$(sed -n 2p <<<"$stderr")" = "  line 1, banned-word: robust" ]
-}
-
-@test "relative file_path resolves against cwd" {
-  run --separate-stderr write hits.md "$FIX"
-  [ "$status" -eq 2 ]
-  [[ "$stderr" == "simple-english: hits.md has 2 hits."* ]] || false
-}
-
-@test "non-Markdown path is silent" {
-  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/hits.txt"
-  run --separate-stderr write "$BATS_TEST_TMPDIR/hits.txt"
-  silent
-}
-
-@test "path with a .claude part is skipped" {
-  mkdir -p "$BATS_TEST_TMPDIR/repo/.claude/memory"
-  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/repo/.claude/memory/"
-  run --separate-stderr write "$BATS_TEST_TMPDIR/repo/.claude/memory/hits.md"
-  silent
-}
-
-@test "symlink into a .claude dir is skipped" {
-  mkdir -p "$BATS_TEST_TMPDIR/x/.claude"
-  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/x/.claude/hits.md"
-  ln -s "$BATS_TEST_TMPDIR/x/.claude/hits.md" "$BATS_TEST_TMPDIR/notes.md"
-  run --separate-stderr write "$BATS_TEST_TMPDIR/notes.md"
-  silent
-}
-
-@test "path under CLAUDE_CONFIG_DIR is skipped" {
-  export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/cfg"
-  mkdir -p "$CLAUDE_CONFIG_DIR/projects"
-  cp "$FIX/hits.md" "$CLAUDE_CONFIG_DIR/projects/"
-  run --separate-stderr write "$CLAUDE_CONFIG_DIR/projects/hits.md"
-  silent
-}
-
-@test "path matching a SIMPLE_ENGLISH_LINT_EXCLUDE glob is skipped" {
-  mkdir -p "$HOME/notes/deep"
-  cp "$FIX/hits.md" "$HOME/notes/deep/"
-  export SIMPLE_ENGLISH_LINT_EXCLUDE="/nowhere/*:~/notes/*"
-  run --separate-stderr write "$HOME/notes/deep/hits.md"
-  silent
-}
-
-@test "caps the list at 12 hits" {
-  run --separate-stderr write "$FIX/many.md"
-  [ "$status" -eq 2 ]
-  [ "$(sed -n 1p <<<"$stderr")" = "simple-english: many.md has 14 hits." ]
-  [ "$(grep -c '^  line ' <<<"$stderr")" -eq 12 ]
-  [ "$(sed -n 14p <<<"$stderr")" = "  and 2 more." ]
-  [ "$(sed -n 15p <<<"$stderr")" = "Fix these hits in the file you just wrote, then continue." ]
-}
-
-@test "bad JSON exits 0 silently" {
-  run --separate-stderr hook <<<'not json'
-  silent
-}
-
-@test "an array or object in any field runs no command" {
-  no_injection hook '{"hook_event_name":"PostToolUse","cwd":"/","tool_name":"Write","tool_input":{"file_path":"a.md"}}' \
-    .hook_event_name .cwd .tool_name .tool_input.file_path
-}
-
-@test "unknown event exits 0 silently" {
-  run --separate-stderr hook <<<'{"hook_event_name":"Stop","last_assistant_message":"You might."}'
-  silent
-}
-
-@test "file name with a literal backslash-t prints as written" {
-  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/a\\tb.md"
-  run --separate-stderr write "$BATS_TEST_TMPDIR/a\\tb.md"
-  [ "$status" -eq 2 ]
-  [ "$(sed -n 1p <<<"$stderr")" = 'simple-english: a\tb.md has 2 hits.' ]
-  [ "$(sed -n 2p <<<"$stderr")" = "  line 1, modal: might" ]
-}
-
-@test "file name with spaces and quotes works for Write and Edit" {
-  f="$BATS_TEST_TMPDIR/it's \"my\" notes.md"
-  cp "$FIX/edit.md" "$f"
-  run --separate-stderr write "$f"
-  [ "$status" -eq 2 ]
-  [ "$stderr" = "simple-english: it's \"my\" notes.md has 2 hits.
-  line 1, modal: might
-  line 3, banned-word: robust
-Fix these hits in the file you just wrote, then continue." ]
-  run --separate-stderr edit "$f" "The robust part."
-  [ "$status" -eq 2 ]
-  [ "$(sed -n 2p <<<"$stderr")" = "  line 3, banned-word: robust" ]
-}
-
-@test "garbage stdin ignores event variables from the environment" {
-  run --separate-stderr env event=PostToolUse tool=Write path="$FIX/hits.md" sh "$HOOK" <<<'garbage'
-  silent
-}
-
-@test "missing cwd resolves a relative path against the working directory" {
-  cd "$FIX"
-  run --separate-stderr hook <<<'{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"hits.md"}}'
-  [ "$status" -eq 2 ]
-  [[ "$stderr" == "simple-english: hits.md has 2 hits."* ]] || false
-}
-
-@test "Edit leaves no temp file" {
-  mkdir "$BATS_TEST_TMPDIR/t"
-  TMPDIR="$BATS_TEST_TMPDIR/t" run --separate-stderr edit "$FIX/edit.md" "The robust part."
-  [ "$status" -eq 2 ]
-  [ -z "$(ls -A "$BATS_TEST_TMPDIR/t")" ]
-}
-
-@test "TERM during an Edit lint removes the temp file" {
-  printf 'echo "$2" >"$READY"; sleep 1\n' >"$SKILL/scripts/lint.sh"
-  jq -n --arg p "$FIX/edit.md" '{hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: {file_path: $p, new_string: "x"}}' >"$BATS_TEST_TMPDIR/in.json"
-  READY="$BATS_TEST_TMPDIR/ready" sh "$HOOK" <"$BATS_TEST_TMPDIR/in.json" &
-  pid=$!
-  for _ in $(seq 100); do [ -s "$BATS_TEST_TMPDIR/ready" ] && break; sleep 0.05; done
-  tmp=$(cat "$BATS_TEST_TMPDIR/ready")
-  [ -f "$tmp" ]
-  kill -TERM "$pid"
-  wait "$pid" || true
-  [ ! -e "$tmp" ]
-}
-
-@test "lint.sh usage error gives exit 0 silently" {
-  rm "$SKILL/scripts/banned-words.tsv"
-  run --separate-stderr write "$FIX/hits.md"
-  silent
-}
-
-@test "missing file exits 0 silently" {
-  run --separate-stderr write "$BATS_TEST_TMPDIR/absent.md"
-  silent
-}
-
-@test "path under a symlinked CLAUDE_CONFIG_DIR is skipped" {
-  mkdir -p "$BATS_TEST_TMPDIR/dotfiles/claude"
-  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/dotfiles/claude/"
-  ln -s "$BATS_TEST_TMPDIR/dotfiles/claude" "$BATS_TEST_TMPDIR/cfglink"
-  export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/cfglink"
-  run --separate-stderr write "$BATS_TEST_TMPDIR/dotfiles/claude/hits.md"
-  silent
-}
-
-@test "CLAUDE_CONFIG_DIR=/ does not skip every path" {
-  export CLAUDE_CONFIG_DIR=/
-  run --separate-stderr write "$FIX/hits.md"
-  [ "$status" -eq 2 ]
-}
-
-@test "a symlink to hook.sh finds lint.sh and rules.md" {
-  mkdir "$BATS_TEST_TMPDIR/bin"
-  ln -s "$HOOK" "$BATS_TEST_TMPDIR/bin/hook"
-  HOOK="$BATS_TEST_TMPDIR/bin/hook"
-  run --separate-stderr hook <<<'{"hook_event_name":"SessionStart"}'
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"$(sed -n 1p "$SKILL/rules.md")"* ]] || false
-  run --separate-stderr write "$FIX/hits.md"
-  [ "$status" -eq 2 ]
 }
 
 neutral() {
@@ -239,7 +24,7 @@ empty_json() {
   [ -z "$stderr" ]
 }
 
-@test "neutral session_start replies with the rules as context" {
+@test "session_start replies with the rules as context" {
   run --separate-stderr hook <<<'{"event":"session_start"}'
   [ "$status" -eq 0 ]
   [ -z "$stderr" ]
@@ -248,7 +33,7 @@ $(cat "$SKILL/rules.md")" ]
   [ "$(jq -r 'keys | join(",")' <<<"$output")" = context ]
 }
 
-@test "neutral file_written lints the whole file and replies with the report" {
+@test "file_written lints the whole file and replies with the report" {
   run --separate-stderr file_written "$FIX/hits.md"
   [ "$status" -eq 0 ]
   [ -z "$stderr" ]
@@ -258,7 +43,7 @@ $(cat "$SKILL/rules.md")" ]
 Fix these hits in the file you just wrote, then continue." ]
 }
 
-@test "neutral file_written with lines lints only those lines" {
+@test "file_written with lines lints only those lines" {
   run --separate-stderr neutral --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, lines: "3-3"}'
   [ "$status" -eq 0 ]
   [ "$(jq -r .report <<<"$output")" = "simple-english: edit.md has 1 hits.
@@ -268,7 +53,7 @@ Fix these hits in the file you just wrote, then continue." ]
   empty_json
 }
 
-@test "neutral file_written with new_text lints only matching lines" {
+@test "file_written with new_text lints only matching lines" {
   run --separate-stderr neutral --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: "The robust part."}'
   [ "$status" -eq 0 ]
   [ "$(jq -r .report <<<"$output")" = "simple-english: edit.md has 1 hits.
@@ -276,14 +61,14 @@ Fix these hits in the file you just wrote, then continue." ]
 Fix these hits in the file you just wrote, then continue." ]
 }
 
-@test "neutral empty new_text or empty lines replies {}" {
+@test "empty new_text or empty lines replies {}" {
   run --separate-stderr neutral --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: ""}'
   empty_json
   run --separate-stderr neutral --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, lines: ""}'
   empty_json
 }
 
-@test "neutral ~ path expands to HOME" {
+@test "~ path expands to HOME" {
   mkdir -p "$HOME/notes"
   cp "$FIX/hits.md" "$HOME/notes/"
   run --separate-stderr file_written "~/notes/hits.md" /nowhere
@@ -291,7 +76,7 @@ Fix these hits in the file you just wrote, then continue." ]
   [[ "$(jq -r .report <<<"$output")" == "simple-english: hits.md has 2 hits."* ]] || false
 }
 
-@test "neutral relative path resolves against cwd, or the working directory without cwd" {
+@test "relative path resolves against cwd, or the working directory without cwd" {
   run --separate-stderr file_written hits.md "$FIX"
   [ "$status" -eq 0 ]
   [[ "$(jq -r .report <<<"$output")" == "simple-english: hits.md has 2 hits."* ]] || false
@@ -300,7 +85,7 @@ Fix these hits in the file you just wrote, then continue." ]
   [[ "$(jq -r .report <<<"$output")" == "simple-english: hits.md has 2 hits."* ]] || false
 }
 
-@test "neutral clean, non-Markdown, missing or unknown event replies {}" {
+@test "clean, non-Markdown, missing or unknown event replies {}" {
   run --separate-stderr file_written "$FIX/clean.md"
   empty_json
   cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/hits.txt"
@@ -312,14 +97,17 @@ Fix these hits in the file you just wrote, then continue." ]
   empty_json
 }
 
-@test "neutral .claude path replies {}" {
+@test ".claude path, or a symlink into one, replies {}" {
   mkdir -p "$BATS_TEST_TMPDIR/repo/.claude"
   cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/repo/.claude/"
   run --separate-stderr file_written "$BATS_TEST_TMPDIR/repo/.claude/hits.md"
   empty_json
+  ln -s "$BATS_TEST_TMPDIR/repo/.claude/hits.md" "$BATS_TEST_TMPDIR/notes.md"
+  run --separate-stderr file_written "$BATS_TEST_TMPDIR/notes.md"
+  empty_json
 }
 
-@test "neutral bad JSON exits 0 with no non-JSON output" {
+@test "bad JSON exits 0 with no non-JSON output" {
   for bad in 'not json' '{"event":' '5' '["event"]'; do
     run --separate-stderr hook <<<"$bad"
     [ "$status" -eq 0 ]
@@ -328,13 +116,13 @@ Fix these hits in the file you just wrote, then continue." ]
   done
 }
 
-@test "neutral an array or object in any field runs no command" {
+@test "an array or object in any field runs no command" {
   no_injection hook '{"event":"file_written","cwd":"/","file":"a.md","lines":"1-1"}' .event .cwd .file .lines
   rm -r "$BATS_TEST_TMPDIR/run"
   no_injection hook '{"event":"file_written","cwd":"/","file":"a.md","new_text":"x"}' .new_text
 }
 
-@test "neutral new_text leaves no temp file" {
+@test "new_text leaves no temp file" {
   mkdir "$BATS_TEST_TMPDIR/t"
   TMPDIR="$BATS_TEST_TMPDIR/t" run --separate-stderr neutral --arg f "$FIX/edit.md" '{event: "file_written", file: $f, new_text: "The robust part."}'
   [ "$status" -eq 0 ]
@@ -342,12 +130,15 @@ Fix these hits in the file you just wrote, then continue." ]
   [ -z "$(ls -A "$BATS_TEST_TMPDIR/t")" ]
 }
 
-@test "neutral lint usage error replies {}" {
+@test "lint usage error replies {}" {
   run --separate-stderr neutral --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, lines: "abc"}'
+  empty_json
+  rm "$SKILL/scripts/banned-words.tsv"
+  run --separate-stderr file_written "$FIX/hits.md"
   empty_json
 }
 
-@test "neutral non-string lines or new_text replies {}" {
+@test "non-string lines or new_text replies {}" {
   for v in 5 null; do
     run --separate-stderr neutral --arg f "$FIX/edit.md" --argjson v "$v" '{event: "file_written", cwd: "/", file: $f, lines: $v}'
     empty_json
@@ -356,13 +147,13 @@ Fix these hits in the file you just wrote, then continue." ]
   done
 }
 
-@test "neutral session_start with an unreadable rules.md replies {}" {
+@test "session_start with an unreadable rules.md replies {}" {
   rm "$SKILL/rules.md"
   run --separate-stderr hook <<<'{"event":"session_start"}'
   empty_json
 }
 
-@test "neutral path under CLAUDE_CONFIG_DIR or a SIMPLE_ENGLISH_LINT_EXCLUDE glob replies {}" {
+@test "path under CLAUDE_CONFIG_DIR or a SIMPLE_ENGLISH_LINT_EXCLUDE glob replies {}" {
   export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/cfg"
   mkdir -p "$CLAUDE_CONFIG_DIR/projects" "$HOME/notes/deep"
   cp "$FIX/hits.md" "$CLAUDE_CONFIG_DIR/projects/"
@@ -374,35 +165,36 @@ Fix these hits in the file you just wrote, then continue." ]
   empty_json
 }
 
-@test "neutral report caps the list at 12 hits" {
+@test "report caps the list at 12 hits" {
   run --separate-stderr file_written "$FIX/many.md"
   [ "$status" -eq 0 ]
   report=$(jq -r .report <<<"$output")
   [ "$(sed -n 1p <<<"$report")" = "simple-english: many.md has 14 hits." ]
   [ "$(grep -c '^  line ' <<<"$report")" -eq 12 ]
   [ "$(sed -n 14p <<<"$report")" = "  and 2 more." ]
+  [ "$(sed -n 15p <<<"$report")" = "Fix these hits in the file you just wrote, then continue." ]
 }
 
-@test "neutral report reply is one line with only the report key" {
+@test "report reply is one line with only the report key" {
   run --separate-stderr file_written "$FIX/hits.md"
   [ "$status" -eq 0 ]
   [ "$(wc -l <<<"$output")" -eq 1 ]
   [ "$(jq -r 'keys | join(",")' <<<"$output")" = report ]
 }
 
-@test "neutral input ignores mode and lines from the environment" {
+@test "input ignores mode and lines from the environment" {
   jq -nc --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: "The robust part."}' >"$BATS_TEST_TMPDIR/in.json"
   run --separate-stderr env mode=lines lines=1-1 sh "$HOOK" <"$BATS_TEST_TMPDIR/in.json"
   [ "$status" -eq 0 ]
   [ "$(sed -n 2p <<<"$(jq -r .report <<<"$output")")" = "  line 3, banned-word: robust" ]
 }
 
-@test "neutral mktemp failure replies {} with no stderr" {
+@test "mktemp failure replies {} with no stderr" {
   TMPDIR="$BATS_TEST_TMPDIR/absent" run --separate-stderr neutral --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: "x"}'
   empty_json
 }
 
-@test "neutral TERM during a new_text lint exits 0 and leaves no temp file" {
+@test "TERM during a new_text lint exits 0 and leaves no temp file" {
   mkdir "$BATS_TEST_TMPDIR/t"
   jq -nc --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: "x"}' >"$BATS_TEST_TMPDIR/in.json"
   printf 'echo "$2" >"$READY"; sleep 1\n' >"$SKILL/scripts/lint.sh"
@@ -418,7 +210,7 @@ Fix these hits in the file you just wrote, then continue." ]
   [ ! -e "$tmp" ]
 }
 
-@test "neutral TERM during a whole-file lint exits 0" {
+@test "TERM during a whole-file lint exits 0" {
   jq -nc --arg f "$FIX/hits.md" '{event: "file_written", cwd: "/", file: $f}' >"$BATS_TEST_TMPDIR/in.json"
   printf 'echo "$1" >"$READY"; sleep 1\n' >"$SKILL/scripts/lint.sh"
   READY="$BATS_TEST_TMPDIR/ready" sh "$HOOK" <"$BATS_TEST_TMPDIR/in.json" &
@@ -429,4 +221,71 @@ Fix these hits in the file you just wrote, then continue." ]
   rc=0
   wait "$pid" || rc=$?
   [ "$rc" -eq 0 ]
+}
+
+@test "path under a symlinked CLAUDE_CONFIG_DIR replies {}" {
+  mkdir -p "$BATS_TEST_TMPDIR/dotfiles/claude"
+  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/dotfiles/claude/"
+  ln -s "$BATS_TEST_TMPDIR/dotfiles/claude" "$BATS_TEST_TMPDIR/cfglink"
+  export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/cfglink"
+  run --separate-stderr file_written "$BATS_TEST_TMPDIR/dotfiles/claude/hits.md"
+  empty_json
+}
+
+@test "CLAUDE_CONFIG_DIR=/ does not skip every path" {
+  export CLAUDE_CONFIG_DIR=/
+  run --separate-stderr file_written "$FIX/hits.md"
+  [ "$status" -eq 0 ]
+  [ -n "$(jq -r '.report // empty' <<<"$output")" ]
+}
+
+@test "file name with a literal backslash-t prints as written" {
+  cp "$FIX/hits.md" "$BATS_TEST_TMPDIR/a\\tb.md"
+  run --separate-stderr file_written "$BATS_TEST_TMPDIR/a\\tb.md"
+  [ "$status" -eq 0 ]
+  report=$(jq -r .report <<<"$output")
+  [ "$(sed -n 1p <<<"$report")" = 'simple-english: a\tb.md has 2 hits.' ]
+  [ "$(sed -n 2p <<<"$report")" = "  line 1, modal: might" ]
+}
+
+@test "file name with spaces and quotes works for the whole file and for new_text" {
+  f="$BATS_TEST_TMPDIR/it's \"my\" notes.md"
+  cp "$FIX/edit.md" "$f"
+  run --separate-stderr file_written "$f"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .report <<<"$output")" = "simple-english: it's \"my\" notes.md has 2 hits.
+  line 1, modal: might
+  line 3, banned-word: robust
+Fix these hits in the file you just wrote, then continue." ]
+  run --separate-stderr neutral --arg f "$f" '{event: "file_written", cwd: "/", file: $f, new_text: "The robust part."}'
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 2p <<<"$(jq -r .report <<<"$output")")" = "  line 3, banned-word: robust" ]
+}
+
+@test "garbage stdin ignores event variables from the environment" {
+  run --separate-stderr env event=file_written path="$FIX/hits.md" cwd=/ mode=whole sh "$HOOK" <<<'garbage'
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ -z "$stderr" ]
+}
+
+@test "a symlink to hook.sh, or to the skill dir, finds lint.sh and rules.md" {
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  ln -s "$HOOK" "$BATS_TEST_TMPDIR/bin/hook"
+  ln -s "$SKILL" "$BATS_TEST_TMPDIR/skill-link"
+  for HOOK in "$BATS_TEST_TMPDIR/bin/hook" "$BATS_TEST_TMPDIR/skill-link/scripts/hook.sh"; do
+    run --separate-stderr hook <<<'{"event":"session_start"}'
+    [ "$status" -eq 0 ]
+    [[ "$(jq -r .context <<<"$output")" == *"$(sed -n 1p "$SKILL/rules.md")"* ]] || false
+    run --separate-stderr file_written "$FIX/hits.md"
+    [ "$status" -eq 0 ]
+    [[ "$(jq -r .report <<<"$output")" == "simple-english: hits.md has 2 hits."* ]] || false
+  done
+}
+
+@test "Claude-shaped input replies {} and exits 0" {
+  run --separate-stderr hook <<<'{"hook_event_name":"SessionStart","source":"startup"}'
+  empty_json
+  run --separate-stderr hook <<<"$(jq -nc --arg p "$FIX/hits.md" '{hook_event_name: "PostToolUse", cwd: "/", tool_name: "Write", tool_input: {file_path: $p}}')"
+  empty_json
 }

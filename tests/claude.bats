@@ -10,6 +10,20 @@ setup() {
   HOOK="$SKILL/scripts/claude.sh"
 }
 
+write() {
+  jq -n --arg p "$1" --arg cwd "${2:-/}" \
+    '{hook_event_name: "PostToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: $p, content: ""}}' | hook
+}
+
+edit() {
+  jq -n --arg p "$1" --arg new "$2" \
+    '{hook_event_name: "PostToolUse", cwd: "/", tool_name: "Edit", tool_input: {file_path: $p, old_string: "x", new_string: $new, replace_all: false}}' | hook
+}
+
+patched() {
+  jq --arg p "$FIX/edit-patch.md" ".tool_input.file_path = \$p | ${1:-.}" "$FIX/edit-patch.json" | hook
+}
+
 @test "SessionStart prints the pointer line then rules.md" {
   run --separate-stderr hook <<<'{"hook_event_name":"SessionStart","source":"startup"}'
   [ "$status" -eq 0 ]
