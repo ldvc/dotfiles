@@ -2,12 +2,12 @@
 name = "simple-english-rules"
 type = "session_start"
 match = "re:startup|clear"
-command = "sh ~/.agents/skills/simple-english/scripts/hook.sh --vibe"
+command = "sh ~/.agents/skills/simple-english/scripts/vibe.sh"
 timeout = 5
 
 [[hooks]]
 name = "simple-english-lint"
 type = "post_tool"
 match = "re:edit|write_file"
-command = "sh ~/.agents/skills/simple-english/scripts/hook.sh --vibe"
+command = "sh ~/.agents/skills/simple-english/scripts/vibe.sh"
 timeout = 10

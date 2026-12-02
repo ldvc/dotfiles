@@ -10,16 +10,7 @@ rules=$dir/../rules.md
 command -v jq >/dev/null 2>&1 || exit 0
 input=$(cat)
 kind=claude
-# Mistral Vibe sends its own event and tool names and reads a JSON reply on stdout, with exit 0.
-if [ "${1-}" = --vibe ]; then
-  kind=vibe
-  input=$(printf '%s' "$input" | jq -c '{
-    hook_event_name: ({session_start: "SessionStart", post_tool: "PostToolUse"}[.hook_event_name // ""] // ""),
-    cwd,
-    tool_name: (if .tool_status == "failure" then "" else ({"file_system.write_file": "Write", "file_system.edit": "Edit"}[.tool_name // ""] // "") end),
-    tool_input
-  }' 2>/dev/null) || exit 0
-elif printf '%s' "$input" | jq -e 'has("event")' >/dev/null 2>&1; then
+if printf '%s' "$input" | jq -e 'has("event")' >/dev/null 2>&1; then
   kind=neutral
 fi
 # Claude Code sends the patch; other agents send only new_string, which matches every line that contains it.
@@ -46,7 +37,6 @@ quiet() {
 }
 reply() {
   case $kind in
-    vibe) jq -Rsc '{hook_specific_output: {additional_context: rtrimstr("\n")}}' ;;
     neutral) jq -Rsc --arg k "$1" '{($k): rtrimstr("\n")}' ;;
     *) if [ "$1" = report ]; then cat >&2; else cat; fi ;;
   esac

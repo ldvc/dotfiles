@@ -6,7 +6,7 @@ simple_english_setup() {
   SKILL="$BATS_TEST_TMPDIR/skill"
   mkdir -p "$SKILL/scripts"
   cp "$SRC/rules.md" "$SKILL/"
-  for s in hook lint claude; do
+  for s in hook lint claude vibe; do
     cp "$SRC/scripts/executable_$s.sh" "$SKILL/scripts/$s.sh"
   done
   cp "$SRC/scripts/banned-words.tsv" "$SKILL/scripts/"
