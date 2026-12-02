@@ -6,41 +6,45 @@ import type { Plugin as PluginV2 } from "@opencode/plugin"
 
 const HOOK = join(homedir(), ".agents/skills/simple-english/scripts/hook.sh")
 const TIMEOUT = 10_000
-const TOOLS: Record<string, string> = { write: "Write", edit: "Edit" }
 
-type Result = { code: number | null; stdout: string; stderr: string }
+type Reply = { context?: unknown; report?: unknown }
 
-function hook(event: object): Promise<Result> {
+function hook(event: object): Promise<Reply> {
   return new Promise((resolve) => {
     // hook.sh traps TERM to remove its temp files and exits only after its lint, so the kill alone does not end the wait.
-    const timer = setTimeout(() => resolve({ code: null, stdout: "", stderr: "" }), TIMEOUT)
-    const done = (result: Result) => {
+    const timer = setTimeout(() => resolve({}), TIMEOUT)
+    const done = (reply: Reply) => {
       clearTimeout(timer)
-      resolve(result)
+      resolve(reply)
     }
-    const child = spawn("sh", [HOOK], { shell: false, timeout: TIMEOUT })
+    const child = spawn("sh", [HOOK], { shell: false, timeout: TIMEOUT, stdio: ["pipe", "pipe", "ignore"] })
     let stdout = ""
-    let stderr = ""
     child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk))
-    child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk))
     child.stdin.on("error", () => {})
-    child.on("error", () => done({ code: null, stdout: "", stderr: "" }))
-    child.on("close", (code) => done({ code, stdout, stderr }))
+    child.on("error", () => done({}))
+    child.on("close", (code) => {
+      try {
+        const reply = code === 0 ? JSON.parse(stdout) : undefined
+        done(reply && typeof reply === "object" ? reply : {})
+      } catch {
+        done({})
+      }
+    })
     child.stdin.end(JSON.stringify(event))
   })
 }
 
 let rulesText: Promise<string> | undefined
 const rules = () =>
-  (rulesText ??= hook({ hook_event_name: "SessionStart" }).then((r) => (r.code === 0 ? r.stdout.trim() : "")))
+  (rulesText ??= hook({ event: "session_start" }).then((r) => (typeof r.context === "string" ? r.context : "")))
 
 // V1 sends `filePath`, V2 sends `path`; both send `newString` for an edit.
 async function report(tool: string, input: any, cwd: string): Promise<string> {
-  const file_path = input?.path ?? input?.filePath
-  if (!TOOLS[tool] || typeof file_path !== "string") return ""
-  const tool_input = { file_path, new_string: String(input.newString ?? "") }
-  const r = await hook({ hook_event_name: "PostToolUse", cwd, tool_name: TOOLS[tool], tool_input })
-  return r.code === 2 ? r.stderr.trim() : ""
+  const file = input?.path ?? input?.filePath
+  if ((tool !== "write" && tool !== "edit") || typeof file !== "string") return ""
+  const written = { event: "file_written", cwd, file }
+  const r = await hook(tool === "write" ? written : { ...written, new_text: String(input.newString ?? "") })
+  return typeof r.report === "string" ? r.report.trim() : ""
 }
 
 const server: Plugin = async ({ directory }) => ({
