@@ -3,9 +3,12 @@
 # private_dot_config/ghostty/config, private_dot_config/starship.toml, private_dot_config/nvim/, dot_claude/CLAUDE.md, dot_agents/AGENTS.md,
 # dot_claude/statusline-command.sh, dot_claude/hooks/context-nudge.sh, dot_claude/rules/pstack-models.md, dot_zshrc,
 # private_dot_config/zsh/{cached-output,difft,git-index-refresh,k9s-palette,mouse-reset,ssh-agent}.zsh
-# dot_agents/skills/simple-english/ (scripts/executable_*.sh and dot_claude-plugin/ carry attributes), dot_claude/skills/symlink_simple-english,
+# dot_agents/skills/simple-english/, dot_claude/skills/symlink_simple-english,
 # dot_pi/agent/extensions/simple-english.ts, private_dot_config/opencode/plugins/simple-english.ts, private_dot_vibe/hooks.toml
+# Each file under dot_agents/skills/simple-english/ has its own archive-file entry in the work repo, which ignores the executable_ and dot_ prefixes:
+# a new file needs a new entry, and a script needs executable = true in it.
 tests
+GLOSSARY.md
 
 # pstack runs only on the work machine, which gets pstack-models.md through the work repo externals, so this repo does not deploy it.
 .claude/rules/pstack-models.md

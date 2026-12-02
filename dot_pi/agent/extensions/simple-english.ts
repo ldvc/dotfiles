@@ -6,6 +6,14 @@ import { join } from "node:path";
 const HOOK = join(homedir(), ".agents/skills/simple-english/scripts/hook.sh");
 // pi.exec gives the child no stdin, and argv fails with E2BIG on a large event, so a file carries it.
 const RUN = 'sh "$1" < "$2"';
+const TIMEOUT = 10_000;
+
+// Where `sh -c` execs hook.sh (dash does), its TERM trap waits for the lint, so pi.exec can outlast its timeout.
+function within<T>(work: Promise<T>): Promise<T | undefined> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const expiry = new Promise<undefined>((ok) => (timer = setTimeout(ok, TIMEOUT)));
+	return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
+}
 
 export default function (pi: ExtensionAPI) {
 	const run = async (event: object, cwd: string) => {
@@ -13,7 +21,7 @@ export default function (pi: ExtensionAPI) {
 		try {
 			const file = join(dir, "event.json");
 			await writeFile(file, JSON.stringify(event));
-			return await pi.exec("sh", ["-c", RUN, "_", HOOK, file], { cwd, timeout: 10_000 });
+			return (await within(pi.exec("sh", ["-c", RUN, "_", HOOK, file], { cwd, timeout: TIMEOUT }))) ?? { code: null, stdout: "", stderr: "" };
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}

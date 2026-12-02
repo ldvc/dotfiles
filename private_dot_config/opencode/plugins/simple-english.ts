@@ -5,20 +5,27 @@ import type { Plugin } from "@opencode-ai/plugin"
 import type { Plugin as PluginV2 } from "@opencode/plugin"
 
 const HOOK = join(homedir(), ".agents/skills/simple-english/scripts/hook.sh")
+const TIMEOUT = 10_000
 const TOOLS: Record<string, string> = { write: "Write", edit: "Edit" }
 
-function hook(event: object): Promise<{ code: number | null; stdout: string; stderr: string }> {
+type Result = { code: number | null; stdout: string; stderr: string }
+
+function hook(event: object): Promise<Result> {
   return new Promise((resolve) => {
-    const child = spawn("sh", [HOOK], { shell: false, timeout: 10_000 })
+    // hook.sh traps TERM to remove its temp files and exits only after its lint, so the kill alone does not end the wait.
+    const timer = setTimeout(() => resolve({ code: null, stdout: "", stderr: "" }), TIMEOUT)
+    const done = (result: Result) => {
+      clearTimeout(timer)
+      resolve(result)
+    }
+    const child = spawn("sh", [HOOK], { shell: false, timeout: TIMEOUT })
     let stdout = ""
     let stderr = ""
     child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk))
     child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk))
     child.stdin.on("error", () => {})
-    child.on("error", () => resolve({ code: null, stdout: "", stderr: "" }))
-    // A timeout kills only sh; its lint and awk children can hold the pipes open, so `close` may never come.
-    child.on("exit", (_code, signal) => signal && resolve({ code: null, stdout: "", stderr: "" }))
-    child.on("close", (code) => resolve({ code, stdout, stderr }))
+    child.on("error", () => done({ code: null, stdout: "", stderr: "" }))
+    child.on("close", (code) => done({ code, stdout, stderr }))
     child.stdin.end(JSON.stringify(event))
   })
 }
