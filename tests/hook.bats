@@ -3,40 +3,11 @@
 
 bats_require_minimum_version 1.5.0
 
+load helpers/simple_english
+
 setup() {
-  REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  SRC="$REPO_ROOT/dot_agents/skills/simple-english"
-  SKILL="$BATS_TEST_TMPDIR/skill"
-  mkdir -p "$SKILL/scripts"
-  cp "$SRC/rules.md" "$SKILL/"
-  cp "$SRC/scripts/executable_hook.sh" "$SKILL/scripts/hook.sh"
-  cp "$SRC/scripts/executable_lint.sh" "$SKILL/scripts/lint.sh"
-  cp "$SRC/scripts/banned-words.tsv" "$SKILL/scripts/"
+  simple_english_setup
   HOOK="$SKILL/scripts/hook.sh"
-  FIX="$BATS_TEST_DIRNAME/fixtures/simple-english/hook"
-  export HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME"
-  unset CLAUDE_CONFIG_DIR SIMPLE_ENGLISH_LINT_EXCLUDE
-}
-
-hook() {
-  sh "$HOOK"
-}
-
-write() {
-  jq -n --arg p "$1" --arg cwd "${2:-/}" \
-    '{hook_event_name: "PostToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: $p, content: ""}}' | hook
-}
-
-edit() {
-  jq -n --arg p "$1" --arg new "$2" \
-    '{hook_event_name: "PostToolUse", cwd: "/", tool_name: "Edit", tool_input: {file_path: $p, old_string: "x", new_string: $new, replace_all: false}}' | hook
-}
-
-silent() {
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-  [ -z "$stderr" ]
 }
 
 @test "SessionStart prints the pointer line then rules.md" {
@@ -73,10 +44,6 @@ Fix these hits in the file you just wrote, then continue." ]
 @test "Edit with an empty new_string is silent" {
   run --separate-stderr edit "$FIX/edit.md" ""
   silent
-}
-
-patched() {
-  jq --arg p "$FIX/edit-patch.md" ".tool_input.file_path = \$p | ${1:-.}" "$FIX/edit-patch.json" | hook
 }
 
 @test "Edit with a structuredPatch lints only the added lines" {
@@ -157,20 +124,8 @@ Fix these hits in the file you just wrote, then continue." ]
   silent
 }
 
-no_injection() {
-  mkdir "$BATS_TEST_TMPDIR/run"
-  cd "$BATS_TEST_TMPDIR/run"
-  for f in "${@:3}"; do
-    for v in '["x","touch","P"]' '{"a":["x","touch","P"]}'; do
-      run sh "$HOOK" $1 <<<"$(jq -c --argjson v "$v" "$f = \$v" <<<"$2")"
-      [ "$status" -eq 0 ]
-      [ -z "$(ls -A)" ]
-    done
-  done
-}
-
 @test "an array or object in any field runs no command" {
-  no_injection "" '{"hook_event_name":"PostToolUse","cwd":"/","tool_name":"Write","tool_input":{"file_path":"a.md"}}' \
+  no_injection hook '{"hook_event_name":"PostToolUse","cwd":"/","tool_name":"Write","tool_input":{"file_path":"a.md"}}' \
     .hook_event_name .cwd .tool_name .tool_input.file_path
 }
 
@@ -270,10 +225,14 @@ Fix these hits in the file you just wrote, then continue." ]
   [ "$status" -eq 2 ]
 }
 
+vibe_hook() {
+  sh "$HOOK" --vibe
+}
+
 vibe_tool() {
   jq -n --arg t "$1" --arg p "$2" --arg new "${3-}" --arg st "${4:-success}" \
     '{hook_event_name: "post_tool", cwd: "/", tool_name: $t, tool_status: $st,
-      tool_input: {file_path: $p, content: "", old_string: "x", new_string: $new}}' | sh "$HOOK" --vibe
+      tool_input: {file_path: $p, content: "", old_string: "x", new_string: $new}}' | vibe_hook
 }
 
 @test "--vibe session_start replies with the rules as additional_context" {
@@ -332,7 +291,7 @@ Fix these hits in the file you just wrote, then continue." ]
 }
 
 @test "--vibe an array or object in any field runs no command" {
-  no_injection --vibe '{"hook_event_name":"post_tool","cwd":"/","tool_name":"file_system.write_file","tool_status":"success","tool_input":{"file_path":"a.md"}}' \
+  no_injection vibe_hook '{"hook_event_name":"post_tool","cwd":"/","tool_name":"file_system.write_file","tool_status":"success","tool_input":{"file_path":"a.md"}}' \
     .hook_event_name .cwd .tool_name .tool_status .tool_input.file_path
 }
 
@@ -463,9 +422,9 @@ Fix these hits in the file you just wrote, then continue." ]
 }
 
 @test "neutral an array or object in any field runs no command" {
-  no_injection "" '{"event":"file_written","cwd":"/","file":"a.md","lines":"1-1"}' .event .cwd .file .lines
+  no_injection hook '{"event":"file_written","cwd":"/","file":"a.md","lines":"1-1"}' .event .cwd .file .lines
   rm -r "$BATS_TEST_TMPDIR/run"
-  no_injection "" '{"event":"file_written","cwd":"/","file":"a.md","new_text":"x"}' .new_text
+  no_injection hook '{"event":"file_written","cwd":"/","file":"a.md","new_text":"x"}' .new_text
 }
 
 @test "neutral new_text leaves no temp file" {
