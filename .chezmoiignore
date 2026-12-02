@@ -4,7 +4,7 @@
 # dot_claude/statusline-command.sh, dot_claude/hooks/context-nudge.sh, dot_claude/rules/pstack-models.md, dot_zshrc,
 # private_dot_config/zsh/{cached-output,difft,git-index-refresh,k9s-palette,mouse-reset,ssh-agent}.zsh
 # dot_agents/skills/simple-english/ (scripts/executable_*.sh and dot_claude-plugin/ carry attributes), dot_claude/skills/symlink_simple-english,
-# dot_pi/agent/extensions/simple-english.ts, private_dot_config/opencode/plugins/simple-english.ts, dot_vibe/hooks.toml
+# dot_pi/agent/extensions/simple-english.ts, private_dot_config/opencode/plugins/simple-english.ts, private_dot_vibe/hooks.toml
 tests
 
 # pstack runs only on the work machine, which gets pstack-models.md through the work repo externals, so this repo does not deploy it.
