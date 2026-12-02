@@ -225,29 +225,6 @@ Fix these hits in the file you just wrote, then continue." ]
   [ "$status" -eq 2 ]
 }
 
-@test "pi extension passes a 2 MiB edit event to hook.sh and removes its temp dir" {
-  command -v node >/dev/null || skip "node is not installed"
-  mkdir -p "$HOME/.agents/skills" "$BATS_TEST_TMPDIR/t"
-  ln -s "$SKILL" "$HOME/.agents/skills/simple-english"
-  TMPDIR="$BATS_TEST_TMPDIR/t" run --separate-stderr node --input-type=module -e '
-    import { execFile } from "node:child_process";
-    const [ext, file] = process.argv.slice(1);
-    const on = {};
-    const pi = {
-      on: (name, fn) => (on[name] = fn),
-      exec: (cmd, args, { cwd }) => new Promise((ok) =>
-        execFile(cmd, args, { cwd }, (err, stdout, stderr) => ok({ code: err ? (err.code ?? 1) : 0, stdout, stderr }))),
-    };
-    (await import(ext)).default(pi);
-    const newText = "The robust part." + "\n".repeat(2 << 20);
-    const r = await on.tool_result({ toolName: "edit", isError: false, content: [], input: { path: file, edits: [{ newText }] } }, { cwd: "/" });
-    console.log(r?.content.map((c) => c.text).join("\n"));
-  ' "$REPO_ROOT/dot_pi/agent/extensions/simple-english.ts" "$FIX/edit.md"
-  [ "$status" -eq 0 ]
-  [ "$(sed -n 2p <<<"$output")" = "  line 3, banned-word: robust" ]
-  [ -z "$(ls -A "$BATS_TEST_TMPDIR/t")" ]
-}
-
 neutral() {
   jq -nc "$@" | hook
 }

@@ -21,7 +21,12 @@ export default function (pi: ExtensionAPI) {
 		try {
 			const file = join(dir, "event.json");
 			await writeFile(file, JSON.stringify(event));
-			return (await within(pi.exec("sh", ["-c", RUN, "_", HOOK, file], { cwd, timeout: TIMEOUT }))) ?? { code: null, stdout: "", stderr: "" };
+			const r = await within(pi.exec("sh", ["-c", RUN, "_", HOOK, file], { cwd, timeout: TIMEOUT }));
+			if (r?.code !== 0) return {};
+			const reply = JSON.parse(r.stdout);
+			return reply && typeof reply === "object" ? (reply as { context?: unknown; report?: unknown }) : {};
+		} catch {
+			return {};
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}
@@ -30,7 +35,7 @@ export default function (pi: ExtensionAPI) {
 	let rules: Promise<string> | undefined;
 	pi.on("before_agent_start", async (event, ctx) => {
 		try {
-			rules ??= run({ hook_event_name: "SessionStart" }, ctx.cwd).then((r) => (r.code === 0 ? r.stdout.trim() : ""));
+			rules ??= run({ event: "session_start" }, ctx.cwd).then((r) => (typeof r.context === "string" ? r.context : ""));
 			const text = await rules;
 			if (text) return { systemPrompt: `${event.systemPrompt}\n\n${text}` };
 		} catch {}
@@ -41,18 +46,20 @@ export default function (pi: ExtensionAPI) {
 			if (event.isError || (event.toolName !== "write" && event.toolName !== "edit")) return;
 			const { path, edits } = event.input as { path?: unknown; edits?: unknown };
 			if (typeof path !== "string") return;
-			// pi strips a leading `@` and expands `~` before it opens the file; hook.sh does neither.
-			const file_path = path.replace(/^@/, "").replace(/^~(?=\/|$)/, homedir());
-			const calls =
+			// pi strips a leading `@` before it opens the file; hook.sh expands `~` but knows nothing of `@`.
+			const file = path.replace(/^@/, "");
+			const written = { event: "file_written", cwd: ctx.cwd, file };
+			// lint.sh --new-text matches one contiguous block, so texts from separate places go in one call each.
+			const neutrals =
 				event.toolName === "write"
-					? [{ tool_name: "Write", tool_input: { file_path } }]
+					? [written]
 					: Array.isArray(edits)
-						? edits.map((e) => ({ tool_name: "Edit", tool_input: { file_path, new_string: String(e?.newText ?? "") } }))
+						? edits.map((e) => ({ ...written, new_text: String(e?.newText ?? "") }))
 						: [];
 			const reports: string[] = [];
-			for (const call of calls) {
-				const r = await run({ hook_event_name: "PostToolUse", cwd: ctx.cwd, ...call }, ctx.cwd);
-				if (r.code === 2 && r.stderr.trim()) reports.push(r.stderr.trim());
+			for (const neutral of neutrals) {
+				const { report } = await run(neutral, ctx.cwd);
+				if (typeof report === "string" && report.trim()) reports.push(report.trim());
 			}
 			if (reports.length) return { content: [...event.content, { type: "text" as const, text: reports.join("\n") }] };
 		} catch {}
