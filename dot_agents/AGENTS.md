@@ -101,3 +101,4 @@ These rules cover prose, not code.
 ## Communication
 
 - Chat replies follow the `caveman` skill: load it at session start, and stop when the user says "stop caveman" or "normal mode". Text that persists (docs, commits, PRs, code comments, tickets, memory) follows simple-english. If the two conflict, this rule decides.
+- Give a cause or a fact only when a command, metric, log or file you read in this session showed it. Otherwise, label it as a guess and name the check that settles it, or run that check first. A plausible mechanism is a guess, not a cause.
