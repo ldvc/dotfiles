@@ -57,20 +57,43 @@ excluded "$target" && quiet
 excluded "$real" && quiet
 
 case $mode in
-  whole) out=$(sh "$lint" "$target" 2>/dev/null) ;;
-  lines) out=$(sh "$lint" --lines "$lines" "$target" 2>/dev/null) ;;
-  text)
-    tmp=$(mktemp "${TMPDIR:-/tmp}/simple-english.XXXXXX" 2>/dev/null) || quiet
-    trap 'rm -f "$tmp"' EXIT
-    trap 'rm -f "$tmp"; exit 0' HUP INT TERM
-    printf '%s' "$input" | jq -j '.new_text' >"$tmp" 2>/dev/null || quiet
-    out=$(sh "$lint" --new-text "$tmp" "$target" 2>/dev/null)
-    ;;
+  whole) set -- ;;
+  lines) set -- --lines "$lines" ;;
+  text) set -- --new-text ;;
   *) quiet ;;
 esac
-[ $? -eq 1 ] || quiet
 
-printf '%s\n' "$out" | HOOK_TARGET=$target awk '
+# Without job control the lint shares our process group, so its descendants are found by parent pid.
+stop() {
+  [ -n "$!" ] || return 0
+  kill -STOP "$!" 2>/dev/null
+  kill -TERM "$!" $(ps -A -o pid= -o ppid= 2>/dev/null | awk -v r="$!" '
+    { p[$1] = $2 }
+    END { for (c in p) { for (a = p[c]; a != r && a in p; a = p[a]); if (a == r) print c } }') 2>/dev/null
+  kill -CONT "$!" 2>/dev/null
+}
+out='' tmp=''
+trap 'rm -f "$out" "$tmp"' EXIT
+trap 'stop; rm -f "$out" "$tmp"; exit 0' HUP INT TERM
+if [ "$mode" = text ]; then
+  tmp=$(mktemp "${TMPDIR:-/tmp}/simple-english.XXXXXX" 2>/dev/null) || quiet
+  printf '%s' "$input" | jq -j '.new_text' >"$tmp" 2>/dev/null || quiet
+  set -- "$@" "$tmp"
+fi
+if out=$(mktemp "${TMPDIR:-/tmp}/simple-english.XXXXXX" 2>/dev/null); then
+  # A shell runs a trap only after its foreground child exits, so background + wait lets a host timeout stop the lint at once.
+  sh "$lint" "$@" "$target" >"$out" 2>/dev/null &
+  wait "$!"
+  rc=$?
+  trap 'rm -f "$out" "$tmp"; exit 0' HUP INT TERM
+  hits=$(cat "$out")
+else
+  hits=$(sh "$lint" "$@" "$target" 2>/dev/null)
+  rc=$?
+fi
+[ $rc -eq 1 ] || quiet
+
+printf '%s\n' "$hits" | HOOK_TARGET=$target awk '
   { s = substr($0, length(ENVIRON["HOOK_TARGET"]) + 2); k = index(s, ": "); h[NR] = "  line " substr(s, 1, k - 1) ", " substr(s, k + 2) }
   END {
     name = ENVIRON["HOOK_TARGET"]; sub(/.*\//, "", name)

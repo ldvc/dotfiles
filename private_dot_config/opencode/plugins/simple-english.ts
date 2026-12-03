@@ -11,7 +11,7 @@ type Reply = { context?: unknown; report?: unknown }
 
 function hook(event: object): Promise<Reply> {
   return new Promise((resolve) => {
-    // hook.sh traps TERM to remove its temp files and exits only after its lint, so the kill alone does not end the wait.
+    // hook.sh runs its TERM trap only between commands, so a stuck command delays its exit and this timer bounds the wait.
     const timer = setTimeout(() => resolve({}), TIMEOUT)
     const done = (reply: Reply) => {
       clearTimeout(timer)

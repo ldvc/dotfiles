@@ -194,33 +194,22 @@ Fix these hits in the file you just wrote, then continue." ]
   empty_json
 }
 
-@test "TERM during a new_text lint exits 0 and leaves no temp file" {
-  mkdir "$BATS_TEST_TMPDIR/t"
-  jq -nc --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: "x"}' >"$BATS_TEST_TMPDIR/in.json"
-  printf 'echo "$2" >"$READY"; sleep 1\n' >"$SKILL/scripts/lint.sh"
-  TMPDIR="$BATS_TEST_TMPDIR/t" READY="$BATS_TEST_TMPDIR/ready" sh "$HOOK" <"$BATS_TEST_TMPDIR/in.json" &
-  pid=$!
-  for _ in $(seq 100); do [ -s "$BATS_TEST_TMPDIR/ready" ] && break; sleep 0.05; done
-  tmp=$(cat "$BATS_TEST_TMPDIR/ready")
-  [ -f "$tmp" ]
-  kill -TERM "$pid"
-  rc=0
-  wait "$pid" || rc=$?
-  [ "$rc" -eq 0 ]
-  [ ! -e "$tmp" ]
+@test "whole-file lint with an unwritable TMPDIR still replies with the report" {
+  TMPDIR="$BATS_TEST_TMPDIR/absent" run --separate-stderr file_written "$FIX/hits.md"
+  [ "$status" -eq 0 ]
+  [ -z "$stderr" ]
+  [ "$(jq -r .report <<<"$output")" = "simple-english: hits.md has 2 hits.
+  line 1, modal: might
+  line 2, banned-word: robust
+Fix these hits in the file you just wrote, then continue." ]
 }
 
-@test "TERM during a whole-file lint exits 0" {
-  jq -nc --arg f "$FIX/hits.md" '{event: "file_written", cwd: "/", file: $f}' >"$BATS_TEST_TMPDIR/in.json"
-  printf 'echo "$1" >"$READY"; sleep 1\n' >"$SKILL/scripts/lint.sh"
-  READY="$BATS_TEST_TMPDIR/ready" sh "$HOOK" <"$BATS_TEST_TMPDIR/in.json" &
-  pid=$!
-  for _ in $(seq 100); do [ -s "$BATS_TEST_TMPDIR/ready" ] && break; sleep 0.05; done
-  [ -s "$BATS_TEST_TMPDIR/ready" ]
-  kill -TERM "$pid"
-  rc=0
-  wait "$pid" || rc=$?
-  [ "$rc" -eq 0 ]
+@test "TERM during a new_text lint stops the lint at once and leaves no temp file" {
+  term_mid_lint "$(jq -nc --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: "x"}')"
+}
+
+@test "TERM during a whole-file lint stops the lint at once and leaves no temp file" {
+  term_mid_lint "$(jq -nc --arg f "$FIX/hits.md" '{event: "file_written", cwd: "/", file: $f}')"
 }
 
 @test "path under a symlinked CLAUDE_CONFIG_DIR replies {}" {
@@ -302,4 +291,12 @@ Fix these hits in the file you just wrote, then continue." ]
   empty_json
   run --separate-stderr hook <<<"$(jq -nc --arg p "$FIX/hits.md" '{hook_event_name: "PostToolUse", cwd: "/", tool_name: "Write", tool_input: {file_path: $p}}')"
   empty_json
+}
+
+@test "TERM during the whole-file mktemp exits 0 and leaves no temp file" {
+  term_mid_mktemp "$(jq -nc --arg f "$FIX/hits.md" '{event: "file_written", cwd: "/", file: $f}')"
+}
+
+@test "TERM during the new_text mktemp exits 0 and leaves no temp file" {
+  term_mid_mktemp "$(jq -nc --arg f "$FIX/edit.md" '{event: "file_written", cwd: "/", file: $f, new_text: "x"}')"
 }

@@ -81,6 +81,30 @@ Fix these hits in the file you just wrote, then continue." ]
     .hook_event_name .cwd .tool_name .tool_status .tool_input.file_path
 }
 
+@test "TERM during a write_file lint stops the lint at once and leaves no temp file" {
+  term_mid_lint "$(jq -nc --arg p "$FIX/hits.md" '{hook_event_name: "post_tool", tool_name: "file_system.write_file", tool_status: "success", tool_input: {file_path: $p}}')"
+}
+
+@test "TERM during an edit lint stops the lint at once and leaves no temp file" {
+  term_mid_lint "$(jq -nc --arg p "$FIX/edit.md" '{hook_event_name: "post_tool", tool_name: "file_system.edit", tool_status: "success", tool_input: {file_path: $p, new_string: "x"}}')"
+}
+
+@test "TERM during mktemp leaves no temp file" {
+  term_mid_mktemp "$(jq -nc --arg p "$FIX/hits.md" '{hook_event_name: "post_tool", tool_name: "file_system.write_file", tool_status: "success", tool_input: {file_path: $p}}')"
+}
+
+@test "TERM while the reply is formatted prints nothing on stderr" {
+  term_mid_reply '{"hook_event_name":"session_start"}'
+}
+
+@test "session_start with an unwritable TMPDIR still replies with the rules" {
+  TMPDIR="$BATS_TEST_TMPDIR/absent" run --separate-stderr hook <<<'{"hook_event_name":"session_start","source":"startup","cwd":"/"}'
+  [ "$status" -eq 0 ]
+  [ -z "$stderr" ]
+  [ "$(jq -r .hook_specific_output.additional_context <<<"$output")" = "Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.
+$(cat "$SKILL/rules.md")" ]
+}
+
 @test "hooks.toml runs vibe.sh for both hooks" {
   run grep '^command' "$REPO_ROOT/private_dot_vibe/hooks.toml"
   [ "$output" = 'command = "sh ~/.agents/skills/simple-english/scripts/vibe.sh"

@@ -221,19 +221,28 @@ Fix these hits in the file you just wrote, then continue." ]
   [ -z "$(ls -A "$BATS_TEST_TMPDIR/t")" ]
 }
 
-@test "TERM during an Edit lint exits 0 and leaves no temp file" {
-  printf 'echo "$2" >"$READY"; sleep 1\n' >"$SKILL/scripts/lint.sh"
-  jq -n --arg p "$FIX/edit.md" '{hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: {file_path: $p, new_string: "x"}}' >"$BATS_TEST_TMPDIR/in.json"
-  READY="$BATS_TEST_TMPDIR/ready" sh "$HOOK" <"$BATS_TEST_TMPDIR/in.json" &
-  pid=$!
-  for _ in $(seq 100); do [ -s "$BATS_TEST_TMPDIR/ready" ] && break; sleep 0.05; done
-  tmp=$(cat "$BATS_TEST_TMPDIR/ready")
-  [ -f "$tmp" ]
-  kill -TERM "$pid"
-  rc=0
-  wait "$pid" || rc=$?
-  [ "$rc" -eq 0 ]
-  [ ! -e "$tmp" ]
+@test "TERM during a Write lint stops the lint at once and leaves no temp file" {
+  term_mid_lint "$(jq -nc --arg p "$FIX/hits.md" '{hook_event_name: "PostToolUse", tool_name: "Write", tool_input: {file_path: $p}}')"
+}
+
+@test "TERM during an Edit lint stops the lint at once and leaves no temp file" {
+  term_mid_lint "$(jq -nc --arg p "$FIX/edit.md" '{hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: {file_path: $p, new_string: "x"}}')"
+}
+
+@test "TERM during mktemp leaves no temp file" {
+  term_mid_mktemp "$(jq -nc --arg p "$FIX/hits.md" '{hook_event_name: "PostToolUse", tool_name: "Write", tool_input: {file_path: $p}}')"
+}
+
+@test "TERM while the reply is formatted prints nothing on stderr" {
+  term_mid_reply '{"hook_event_name":"SessionStart"}'
+}
+
+@test "SessionStart with an unwritable TMPDIR still prints the rules" {
+  TMPDIR="$BATS_TEST_TMPDIR/absent" run --separate-stderr hook <<<'{"hook_event_name":"SessionStart","source":"startup"}'
+  [ "$status" -eq 0 ]
+  [ -z "$stderr" ]
+  [ "$output" = "Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.
+$(cat "$SKILL/rules.md")" ]
 }
 
 @test "a symlink to claude.sh, or to the skill dir, finds hook.sh, lint.sh and rules.md" {

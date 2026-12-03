@@ -8,7 +8,7 @@ const HOOK = join(homedir(), ".agents/skills/simple-english/scripts/hook.sh");
 const RUN = 'sh "$1" < "$2"';
 const TIMEOUT = 10_000;
 
-// Where `sh -c` execs hook.sh (dash does), its TERM trap waits for the lint, so pi.exec can outlast its timeout.
+// pi.exec resolves only after the child exits, and its SIGKILL comes 5 s after the timeout, so this timer bounds the wait.
 function within<T>(work: Promise<T>): Promise<T | undefined> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const expiry = new Promise<undefined>((ok) => (timer = setTimeout(ok, TIMEOUT)));
