@@ -203,6 +203,11 @@ Fix these hits in the file you just wrote, then continue." ]
   silent
 }
 
+@test "empty stdin ignores event variables from the environment" {
+  run --separate-stderr env event=file_written hook_event_name=PostToolUse tool=Write path="$FIX/hits.md" mode=whole sh "$HOOK" </dev/null
+  silent
+}
+
 @test "lint.sh usage error exits 0 silently" {
   rm "$SKILL/scripts/banned-words.tsv"
   run --separate-stderr write "$FIX/hits.md"

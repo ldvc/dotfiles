@@ -269,6 +269,20 @@ Fix these hits in the file you just wrote, then continue." ]
   [ -z "$stderr" ]
 }
 
+@test "empty stdin ignores event variables from the environment" {
+  run --separate-stderr env event=file_written path="$FIX/hits.md" cwd=/ mode=whole sh "$HOOK" </dev/null
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ -z "$stderr" ]
+}
+
+@test "whitespace-only stdin ignores event variables from the environment" {
+  run --separate-stderr env event=file_written path="$FIX/hits.md" cwd=/ mode=whole sh "$HOOK" <<<'  '
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ -z "$stderr" ]
+}
+
 @test "a symlink to hook.sh, or to the skill dir, finds lint.sh and rules.md" {
   mkdir "$BATS_TEST_TMPDIR/bin"
   ln -s "$HOOK" "$BATS_TEST_TMPDIR/bin/hook"

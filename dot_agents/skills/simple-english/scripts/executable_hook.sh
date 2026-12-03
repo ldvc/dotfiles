@@ -13,6 +13,8 @@ vars=$(printf '%s' "$input" | jq -r '@sh "event=\(.event // "" | tostring) cwd=\
   if has("lines") then (if (.lines | type) == "string" and .lines != "" then "lines" else "none" end)
   elif has("new_text") then (if (.new_text | type) == "string" and .new_text != "" then "text" else "none" end)
   else "whole" end)"' 2>/dev/null) || exit 0
+# jq prints nothing for empty input, and eval must not fall back to event variables from the environment.
+[ -n "$vars" ] || exit 0
 eval "$vars"
 
 quiet() {

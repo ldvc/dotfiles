@@ -66,6 +66,11 @@ Fix these hits in the file you just wrote, then continue." ]
   silent
 }
 
+@test "empty stdin ignores event variables from the environment" {
+  run --separate-stderr env event=file_written path="$FIX/hits.md" mode=whole sh "$HOOK" </dev/null
+  silent
+}
+
 @test "ignores a non-builtin tool whose leaf is edit" {
   run --separate-stderr vibe_tool x.edit "$FIX/edit.md" "The robust part."
   silent
