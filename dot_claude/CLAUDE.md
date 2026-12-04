@@ -72,3 +72,5 @@ Text-only diffs (docs, ADRs, skills, dashboard descriptions, PR bodies) get one 
 ## Claude Code plugins
 
 If the Ponytail plugin is active (it loads through a `SessionStart` hook at level `full`), it governs code, not prose.
+
+Before you edit Grafana dashboard JSON, load `grafana-core:dashboarding`. Before you write or edit a skill, load `mattpocock-skills:writing-for-agents`.
