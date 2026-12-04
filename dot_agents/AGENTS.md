@@ -29,7 +29,10 @@ If unclear which env a command targets, ask.
 - Always on a dedicated branch.
 - Pre-commit hook should reject strings matching common secret patterns (`AKIA*`, `ghp_*`, `eyJ*`, `-----BEGIN`). If missing, offer to install it with `prek install`
 - When closing a TODO item, update and commit the TODO file alongside the code change.
-- After pushing a branch with more than one commit, unasked: write a short PR title + body, check it with the `simple-english` skill (cite `references/rule-catalog.md`), and copy it to the clipboard with `pbcopy`.
+- Stage files by name. Never use `git add -A`, `git add .` or a directory.
+- Keep the commit body to 3 lines at most. The subject line does not count.
+- Before the push, fold each review fix into the commit it fixes. If the branch is already pushed, add a new commit.
+- After every push, also for one commit, unasked: write a short PR title and body. Check it with the `simple-english` skill and cite `references/rule-catalog.md`. Copy it with `pbcopy`, then print the PR title.
 
 ---
 
