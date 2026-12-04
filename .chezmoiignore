@@ -5,6 +5,7 @@
 # dot_claude/rules/pstack-models.md, dot_claude/agents/, dot_zshrc,
 # private_dot_config/zsh/{cached-output,difft,git-index-refresh,k9s-palette,mouse-reset,ssh-agent}.zsh
 # dot_agents/skills/simple-english/ (scripts/executable_*.sh and dot_claude-plugin/ carry attributes), dot_claude/skills/symlink_simple-english,
+# dot_agents/skills/handoff/, dot_claude/skills/symlink_handoff,
 # dot_pi/agent/extensions/simple-english.ts, private_dot_config/opencode/plugins/simple-english.ts, private_dot_vibe/hooks.toml
 tests
 
