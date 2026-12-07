@@ -1,40 +1,21 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
+# A ( ) group renders only when one of its modules has output, so an empty segment draws no pill.
 format = """
-[](red)\
-$os\
-$username\
-${env_var.ZMX_SESSION}\
-[](bg:peach fg:red)\
-$directory\
-[](bg:yellow fg:peach)\
-$git_branch\
-$git_status\
-[](fg:yellow bg:green)\
-$python\
-$golang\
-$c\
-$rust\
-$nodejs\
-$php\
-$java\
-$kotlin\
-$haskell\
-[](fg:green bg:sapphire)\
-$conda\
-$terraform\
-$kubernetes\
-[](fg:sapphire bg:lavender)\
-$cmd_duration\
-[ ](fg:lavender)\
+([](fg:surface0)$os$hostname$username${env_var.ZMX_SESSION}[](fg:surface0) )\
+([](fg:surface0)$directory[](fg:surface0) )\
+([](fg:surface0)$git_branch$git_status[](fg:surface0) )\
+([](fg:surface0)$python$golang$c$rust$nodejs$php$java$kotlin$haskell[](fg:surface0) )\
+([](fg:surface0)$conda$terraform$kubernetes[](fg:surface0) )\
+([](fg:surface0)$cmd_duration[](fg:surface0) )\
 $line_break\
 $character"""
 
 palette = 'catppuccin_mocha'
 
 [os]
-disabled = false
-style = "bg:red fg:crust"
+disabled = true
+style = "bg:surface0 fg:red"
 
 [os.symbols]
 Windows = ""
@@ -58,14 +39,20 @@ Debian = "󰣚"
 Redhat = "󱄛"
 RedHatEnterprise = "󱄛"
 
+[hostname]
+ssh_only = true
+ssh_symbol = ""
+style = "bg:surface0 fg:red"
+format = '[ $ssh_symbol]($style)'
+
 [username]
 show_always = false
-style_user = "bg:red fg:crust"
-style_root = "bg:red fg:crust"
-format = '[ $user]($style)'
+style_user = "bg:surface0 fg:red"
+style_root = "bg:surface0 fg:red"
+format = '[ $user ]($style)'
 
 [directory]
-style = "bg:peach fg:crust"
+style = "bg:surface0 fg:peach"
 format = "[ $path ]($style)"
 truncation_length = 1
 truncation_symbol = "…/"
@@ -81,79 +68,79 @@ fish_style_pwd_dir_length = 1   # abbreviate each parent to its first char
 
 [git_branch]
 symbol = ""
-style = "bg:yellow"
-format = '[[ $symbol $branch ](fg:crust bg:yellow)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol $branch ](fg:yellow bg:surface0)]($style)'
 
 [git_status]
 # gitoxide ignores the untracked cache: 220ms against 62ms for git in a 24k-file repo.
 use_git_executable = true
-style = "bg:yellow"
-format = '[[($all_status$ahead_behind )](fg:crust bg:yellow)]($style)'
+style = "bg:surface0"
+format = '[[($all_status$ahead_behind )](fg:yellow bg:surface0)]($style)'
 
 [nodejs]
 symbol = ""
-format = '[ $symbol ](fg:crust bg:green)'
+format = '[ $symbol ](fg:green bg:surface0)'
 
 [c]
 symbol = " "
-format = '[ $symbol ](fg:crust bg:green)'
+format = '[ $symbol ](fg:green bg:surface0)'
 
 [rust]
 symbol = ""
-format = '[ $symbol ](fg:crust bg:green)'
+format = '[ $symbol ](fg:green bg:surface0)'
 
 [golang]
 symbol = ""
-style = "bg:green"
-format = '[[ $symbol( $version) ](fg:crust bg:green)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol( $version) ](fg:green bg:surface0)]($style)'
 
 [php]
 symbol = ""
-style = "bg:green"
-format = '[[ $symbol( $version) ](fg:crust bg:green)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol( $version) ](fg:green bg:surface0)]($style)'
 
 [java]
 symbol = " "
-style = "bg:green"
-format = '[[ $symbol( $version) ](fg:crust bg:green)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol( $version) ](fg:green bg:surface0)]($style)'
 
 [kotlin]
 symbol = ""
-style = "bg:green"
-format = '[[ $symbol( $version) ](fg:crust bg:green)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol( $version) ](fg:green bg:surface0)]($style)'
 
 [haskell]
 symbol = ""
-style = "bg:green"
-format = '[[ $symbol( $version) ](fg:crust bg:green)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol( $version) ](fg:green bg:surface0)]($style)'
 
 [python]
 symbol = ""
-style = "bg:green"
-format = '[[ $symbol( $version)(\(#$virtualenv\)) ](fg:crust bg:green)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol( $version)(\(#$virtualenv\)) ](fg:green bg:surface0)]($style)'
 
 [docker_context]
 symbol = ""
-style = "bg:sapphire"
-format = '[[ $symbol( $context) ](fg:crust bg:sapphire)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol( $context) ](fg:sapphire bg:surface0)]($style)'
 
 [terraform]
 symbol = "󱁢"
-style = "bg:sapphire"
-format = '[[ $symbol $workspace ](fg:crust bg:sapphire)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol $workspace ](fg:sapphire bg:surface0)]($style)'
 
 [kubernetes]
 disabled = false
 symbol = "󱃾"
-style = "bg:sapphire"
-format = '[[ $symbol $context( \($namespace\)) ](fg:crust bg:sapphire)]($style)'
+style = "bg:surface0"
+format = '[[ $symbol $context( \($namespace\)) ](fg:sapphire bg:surface0)]($style)'
 # Optional: only show kubectl context in dirs that look like k8s projects
 detect_files = ['k8s.yaml', 'kustomization.yaml', 'Chart.yaml']
 detect_folders = ['k8s']
 
 [conda]
 symbol = "  "
-style = "fg:crust bg:sapphire"
+style = "fg:sapphire bg:surface0"
 format = '[$symbol$environment ]($style)'
 ignore_base = false
 
@@ -171,8 +158,8 @@ vimcmd_visual_symbol = '[❮](bold fg:yellow)'
 
 [cmd_duration]
 show_milliseconds = true
-format = '[[  in $duration ](fg:crust bg:lavender)]($style)'
-style = "bg:lavender"
+format = '[[  in $duration ](fg:lavender bg:surface0)]($style)'
+style = "bg:surface0"
 disabled = false
 # macOS holds the prompt for 2s on each notification.
 show_notifications = false
@@ -291,6 +278,6 @@ crust = "#181926"
 
 [env_var.ZMX_SESSION]
 symbol = " "
-format = "[ $symbol$env_value]($style)"
+format = "[ $symbol$env_value ]($style)"
 description = "zmx session name"
-style = "bg:red fg:crust"
+style = "bg:surface0 fg:red"
