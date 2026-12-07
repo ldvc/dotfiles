@@ -98,6 +98,11 @@ These rules cover prose, not code.
 
 - `make -C <DIR> <target>` (capital C) instead of `cd <DIR> && make <target>`.
 - When a `make` target exists for a task, use it; don't reinvent the underlying command.
+- Edit files with the edit tool of your agent, not with a shell command.
+  Use a script (`sed`, a heredoc, `python3 -`) only for the same mechanical
+  change across many files. After a script edit, run `git diff --stat` and
+  make sure that no file lost lines by mistake. One heredoc edit emptied a
+  README.
 
 ---
 
