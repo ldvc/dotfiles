@@ -40,10 +40,12 @@ Redhat = "󱄛"
 RedHatEnterprise = "󱄛"
 
 [hostname]
-ssh_only = true
-ssh_symbol = ""
+# Rex on sdev runs a detached server: its shells get no SSH_CONNECTION, but keep LC_BASTION from the client.
+# $ssh_symbol renders only with SSH_CONNECTION, so the globe sits in the format.
+ssh_only = false
+detect_env_vars = ["SSH_CONNECTION", "LC_BASTION"]
 style = "bg:surface0 fg:red"
-format = '[ $ssh_symbol]($style)'
+format = '[ ]($style)'
 
 [username]
 show_always = false
