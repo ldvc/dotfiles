@@ -24,8 +24,10 @@
 #                   → refresh DFT_BACKGROUND, then run git. The matched git
 #                     aliases (dl/ds/dft) are the ones configured in
 #                     ~/.gitconfig that actually drive difftastic via
-#                     `-c diff.external=difft`. Other git subcommands fall
-#                     through with no extra cost beyond a case match.
+#                     `-c diff.external=difft`. A plain `git diff` gets
+#                     the same flag only when stdout is a tty. Other git
+#                     subcommands fall through with no extra cost beyond a
+#                     case match.
 
 __dft_bg() {
   # Skip the query entirely if we're not on an interactive tty —
@@ -65,6 +67,8 @@ git() {
   case "$1" in
     diff|show|log|difftool|dl|ds|dft)
       __dft_bg
+      # Not a global diff.external: scripts and agents grep `git diff` for unified hunks.
+      [[ $1 == diff && -t 1 ]] && set -- -c diff.external=difft "$@"
       ;;
   esac
   command git "$@"
