@@ -1,0 +1,11 @@
+{
+  "lastChangelogVersion": "1.10.0",
+  "defaultProvider": "vibe",
+  "defaultModel": "mistral-5-0-flash",
+  "packages": [
+    "npm:@juanbenjumea/pi-vibe-acp@0.6.2"
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:@juanbenjumea/pi-vibe-acp\",\"scope\":\"user\"}": "0.6.2"
+  }
+}
