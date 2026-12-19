@@ -27,7 +27,7 @@ eval "$vars"
 
 if [ "$event" = SessionStart ]; then
   [ -r "$rules" ] || exit 0
-  { echo 'Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.'; cat "$rules"; } | reply
+  { echo 'Simple English rules are active for files you write. Chat replies follow the caveman skill, not these rules. The simple-english skill has the full rule catalog and scripts/lint.sh.'; cat "$rules"; } | reply
   exit 0
 fi
 [ "$event" = PostToolUse ] || exit 0
