@@ -43,7 +43,7 @@ silent() {
   run --separate-stderr hook <<<'{"hook_event_name":"SessionStart","source":"startup"}'
   [ "$status" -eq 0 ]
   [ -z "$stderr" ]
-  [ "$output" = "Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.
+  [ "$output" = "Simple English rules are active for files you write. Chat replies follow the caveman skill, not these rules. The simple-english skill has the full rule catalog and scripts/lint.sh.
 $(cat "$SKILL/rules.md")" ]
 }
 
@@ -280,7 +280,7 @@ vibe_tool() {
   run --separate-stderr sh "$HOOK" --vibe <<<'{"hook_event_name":"session_start","source":"startup","cwd":"/"}'
   [ "$status" -eq 0 ]
   [ -z "$stderr" ]
-  [ "$(jq -r .hook_specific_output.additional_context <<<"$output")" = "Simple English rules are active. The simple-english skill has the full rule catalog and scripts/lint.sh.
+  [ "$(jq -r .hook_specific_output.additional_context <<<"$output")" = "Simple English rules are active for files you write. Chat replies follow the caveman skill, not these rules. The simple-english skill has the full rule catalog and scripts/lint.sh.
 $(cat "$SKILL/rules.md")" ]
 }
 
