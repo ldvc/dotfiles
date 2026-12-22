@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "rea": {
+      "command": "/opt/homebrew/bin/node",
+      "args": [
+        "/opt/homebrew/bin/rea",
+        "mcp"
+      ],
+      "env": {
+        "HOPPER_LAUNCHER_PATH": "/Applications/Hopper Disassembler.app/Contents/MacOS/hopper"
+      },
+      "description": "Reverse engineer binaries and applications"
+    }
+  }
+}
