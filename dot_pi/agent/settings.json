@@ -1,11 +1,10 @@
 {
-  "lastChangelogVersion": "1.10.0",
+  "lastChangelogVersion": "1.11.0",
   "defaultProvider": "vibe",
   "defaultModel": "mistral-5-0-flash",
-  "packages": [
-    "npm:@juanbenjumea/pi-vibe-acp@0.6.2"
-  ],
+  "packages": ["npm:@juanbenjumea/pi-vibe-acp@0.9.5", "npm:pi-goal-x@0.39.4"],
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:@juanbenjumea/pi-vibe-acp\",\"scope\":\"user\"}": "0.6.2"
+    "{\"source\":\"npm:@juanbenjumea/pi-vibe-acp\",\"scope\":\"user\"}": "0.6.2",
+    "{\"source\":\"npm:@juanbenjumea/pi-vibe-acp@0.9.5\",\"scope\":\"user\"}": "0.9.5"
   }
 }
